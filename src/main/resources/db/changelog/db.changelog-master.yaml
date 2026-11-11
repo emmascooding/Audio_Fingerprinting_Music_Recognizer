@@ -1,0 +1,56 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1-create-tables
+      author: ton-nom
+      changes:
+        - createTable:
+            tableName: songs
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: title
+                  type: VARCHAR(255)
+              - column:
+                  name: artist
+                  type: VARCHAR(255)
+              - column:
+                  name: duration
+                  type: INTEGER
+        - createTable:
+            tableName: fingerprints
+            columns:
+              - column:
+                  name: hash
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: song_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_song
+                    references: songs(id)
+              - column:
+                  name: time_offset
+                  type: INTEGER
+        - createIndex:
+            indexName: idx_fingerprints_hash
+            tableName: fingerprints
+            columns:
+              - column:
+                  name: hash
+      rollback:
+        - dropIndex:
+            indexName: idx_fingerprints_hash
+            tableName: fingerprints
+        - dropTable:
+            tableName: fingerprints
+        - dropTable:
+            tableName: songs
