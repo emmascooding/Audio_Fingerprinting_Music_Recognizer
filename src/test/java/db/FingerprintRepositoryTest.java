@@ -105,7 +105,7 @@ class FingerprintRepositoryTest {
         // ⚠️ Le hash 1234 est PARTAGÉ par les deux chansons (c'est le test demandé)
         repository.batchInsert(song1, List.of(
                 new Fingerprint(1234, 10),
-                new Fingerprint(5678, 20)
+                new Fingerprint(5678, 10)
         ));
         repository.batchInsert(song2, List.of(
                 new Fingerprint(1234, 5),
