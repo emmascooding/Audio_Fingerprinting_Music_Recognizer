@@ -3,7 +3,6 @@ package ui;
 import audio.AudioData;
 import audio.UnsupportedAudioException;
 import audio.WavLoader;
-import dsp.Spectrogram;
 import javafx.application.Application;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
@@ -14,6 +13,8 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 import java.io.File;
+
+import dsp.Fingerprint;
 
 public class MainApp extends Application {
     private final SpectrogramCanvas spectrogram = new SpectrogramCanvas();
@@ -35,8 +36,13 @@ public class MainApp extends Application {
     }
 
     // The Recognize tab: a top bar (button + info text) above the waveform area.
+    // The Recognize tab: a top bar (button + info text) above the waveform area.
     private javafx.scene.Node recognizePane(Stage stage) {
         Button open = new Button("Open WAV...");
+        Button record = new Button("Record (10s)");
+        Label micLevel = new Label("Micro: Prêt");
+        micLevel.setStyle("-fx-text-fill: gray;");
+        final audio.MicrophoneRecorder recorder = new audio.MicrophoneRecorder();
 
         open.setOnAction(e -> {
             FileChooser chooser = new FileChooser();
@@ -47,7 +53,6 @@ public class MainApp extends Application {
 
             info.setText("Loading " + file.getName() + "...");
 
-            // Load on a background thread so a long song doesn't freeze the window.
             Task<AudioData> task = new Task<>() {
                 @Override
                 protected AudioData call() throws Exception {
@@ -55,11 +60,10 @@ public class MainApp extends Application {
                 }
             };
 
-            // These two run back on the UI thread, where touching the UI is safe.
             task.setOnSucceeded(ev -> {
                 AudioData d = task.getValue();
                 waveform.setAudio(d);
-                spectrogram.setSpectrogram(Spectrogram.compute(d));
+                spectrogram.setSpectrogram(FakeSpectrogram.chirp(400, 512));
                 info.setText(String.format("%s | %d Hz | %.1f s | %d samples",
                         file.getName(), d.sampleRate(), d.durationSeconds(), d.samples().length));
             });
@@ -76,7 +80,91 @@ public class MainApp extends Application {
             t.start();
         });
 
-        HBox topBar = new HBox(10, open, info);
+        record.setOnAction(e -> {
+            if (!recorder.isRecording()) {
+                // --- DÉMARRAGE DE L'ENREGISTREMENT ---
+                try {
+                    recorder.startRecording();
+                    record.setText("⏹ Stop");
+                    record.setStyle("-fx-background-color: #ffcccc;"); // Bouton rouge clair
+                    micLevel.setText("Micro: 🔴 Enregistrement...");
+                    micLevel.setStyle("-fx-text-fill: red; -fx-font-weight: bold;");
+                    info.setText("Enregistrement en cours... Parlez maintenant !");
+                } catch (Exception ex) {
+                    info.setText("Erreur micro");
+                    new Alert(Alert.AlertType.ERROR, "Impossible d'accéder au microphone : " + ex.getMessage()).showAndWait();
+                }
+            } else {
+                // --- ARRÊT ET RECONNAISSANCE ---
+                record.setText("🎤 Record (10s)");
+                record.setStyle("");
+
+                micLevel.setText("Micro: Traitement...");
+                micLevel.setStyle("-fx-text-fill: blue;");
+                AudioData recordedAudio = recorder.stopRecording();
+
+                if (recordedAudio != null) {
+                    waveform.setAudio(recordedAudio);
+                    info.setText("Clip enregistré. Lancement de la reconnaissance...");
+
+                    // ⚠️ ON LANCE LA RECONNAISSANCE DANS UNE TASK (THREAD SÉPARÉ)
+                    Task<Void> recognitionTask = new Task<>() {
+                        @Override
+                        protected Void call() throws Exception {
+                            // 1. Empreintes du clip (Membre A)
+                            java.util.List<Fingerprint> fps = dsp.Fingerprinter.fingerprint(recordedAudio);
+                            java.util.Set<Integer> hashes = new java.util.HashSet<>();
+                            for (Fingerprint fp : fps) {
+                                hashes.add(fp.hash());
+                            }
+
+                            // 2. Recherche SQL (Ton code B-04)
+                            String url = "jdbc:postgresql://localhost:5432/audio_db";
+                            String user = "postgres";
+                            String password = "postgres";
+
+                            try (java.sql.Connection conn = java.sql.DriverManager.getConnection(url, user, password)) {
+                                db.FingerprintRepository repo = new db.FingerprintRepository(conn);
+                                java.util.List<matching.MatchResult> results = repo.findMatches(hashes, 0);
+
+                                javafx.application.Platform.runLater(() -> {
+                                    if (results.isEmpty()) {
+                                        info.setText("Aucune correspondance trouvée.");
+                                    } else {
+                                        StringBuilder sb = new StringBuilder("Top Candidats : ");
+                                        for (matching.MatchResult r : results) {
+                                            sb.append("[ID: ").append(r.songId())
+                                                    .append(" | Score: ").append(r.score()).append("] ");
+                                        }
+                                        info.setText(sb.toString());
+                                    }
+                                    micLevel.setText("Micro: Prêt");
+                                    micLevel.setStyle("-fx-text-fill: gray;");
+                                    spectrogram.setSpectrogram(FakeSpectrogram.chirp(400, 512)); // À remplacer par le vrai spectrogramme
+                                });
+                            }
+                            return null;
+                        }
+                    };
+
+                    recognitionTask.setOnFailed(ev -> {
+                        info.setText("Erreur lors de la reconnaissance.");
+                        micLevel.setText("Micro: Prêt");
+                        micLevel.setStyle("-fx-text-fill: gray;");
+                        ev.getSource().getException().printStackTrace();
+                    });
+
+                    new Thread(recognitionTask).start();
+
+                } else {
+                    info.setText("Erreur : Aucune donnée audio capturée.");
+                    micLevel.setText("Micro: Prêt");
+                    micLevel.setStyle("-fx-text-fill: gray;");
+                }
+            }
+        });
+
+        HBox topBar = new HBox(10, open, record, info, micLevel);
 
         Pane waveformArea = new Pane(waveform);
         waveform.widthProperty().bind(waveformArea.widthProperty());
@@ -85,7 +173,6 @@ public class MainApp extends Application {
         Pane spectrogramArea = new Pane(spectrogram);
         spectrogram.widthProperty().bind(spectrogramArea.widthProperty());
         spectrogram.heightProperty().bind(spectrogramArea.heightProperty());
-
 
         VBox.setVgrow(waveformArea, Priority.ALWAYS);
         VBox.setVgrow(spectrogramArea, Priority.ALWAYS);
