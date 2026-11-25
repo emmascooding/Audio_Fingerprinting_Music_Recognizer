@@ -1,5 +1,6 @@
 package ui;
-
+import fingerprint.Fingerprint;
+import fingerprint.Fingerprinter;
 import audio.AudioData;
 import audio.UnsupportedAudioException;
 import audio.WavLoader;
@@ -13,8 +14,6 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 import java.io.File;
-
-import dsp.Fingerprint;
 
 public class MainApp extends Application {
     private final SpectrogramCanvas spectrogram = new SpectrogramCanvas();
@@ -112,7 +111,8 @@ public class MainApp extends Application {
                         @Override
                         protected Void call() throws Exception {
                             // 1. Empreintes du clip (Membre A)
-                            java.util.List<Fingerprint> fps = dsp.Fingerprinter.fingerprint(recordedAudio);
+                            fingerprint.Fingerprinter fingerprinter = new fingerprint.Fingerprinter();
+                            java.util.List<Fingerprint> fps = fingerprinter.fingerprint(recordedAudio);
                             java.util.Set<Integer> hashes = new java.util.HashSet<>();
                             for (Fingerprint fp : fps) {
                                 hashes.add(fp.hash());
