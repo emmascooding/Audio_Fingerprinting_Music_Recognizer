@@ -1,5 +1,5 @@
 package db;
-import dsp.Fingerprint;
+import fingerprint.Fingerprint;
 import matching.MatchResult;
 import java.sql.*;
 import java.util.*;

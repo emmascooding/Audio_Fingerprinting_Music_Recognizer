@@ -1,9 +1,8 @@
 package db;
-
+import fingerprint.Fingerprinter;
+import fingerprint.Fingerprint;
 import audio.AudioData;
 import audio.WavLoader;
-import dsp.Fingerprinter;
-import  dsp.Fingerprint;// Classe du Imane
 import javafx.concurrent.Task;
 import java.io.File;
 import java.util.List;
