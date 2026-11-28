@@ -29,7 +29,7 @@ public class LibraryService {
                     AudioData audio = WavLoader.loadWav(files[i]);
 
                     // 2. Générer les empreintes (Membre A)
-                    List<Fingerprint> fps = Fingerprinter.fingerprint(audio);
+                    List<Fingerprint> fps =new Fingerprinter().fingerprint(audio);
 
                     // 3. Sauvegarder en base
                     long songId = repository.saveSong(files[i].getName(), "Inconnu", (int) audio.durationSeconds());

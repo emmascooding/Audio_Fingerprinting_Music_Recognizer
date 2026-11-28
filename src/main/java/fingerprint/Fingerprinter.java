@@ -27,7 +27,7 @@ public class Fingerprinter {
     }
 
     /** Full pipeline, used by the library indexing service and by the Matcher. */
-    public List<Fingerprint> fingerprint(AudioData audio) {
+    public  List<Fingerprint> fingerprint(AudioData audio) {
         return hasher.hash(peaks(audio));
     }
 
