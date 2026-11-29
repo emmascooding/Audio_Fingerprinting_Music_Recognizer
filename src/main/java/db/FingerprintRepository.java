@@ -42,6 +42,29 @@ public class FingerprintRepository {
         throw new SQLException("Failed to insert song");
     }
 
+    /** Number of indexed songs (the UI uses it to detect an empty library). */
+    public int countSongs() throws SQLException {
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM songs")) {
+            rs.next();
+            return rs.getInt(1);
+        }
+    }
+
+    /** All indexed songs, newest first (Library tab table, and id -> title lookup). */
+    public List<SongInfo> listSongs() throws SQLException {
+        List<SongInfo> songs = new ArrayList<>();
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery(
+                     "SELECT id, title, artist, duration FROM songs ORDER BY id DESC")) {
+            while (rs.next()) {
+                songs.add(new SongInfo(rs.getLong("id"), rs.getString("title"),
+                        rs.getString("artist"), rs.getInt("duration")));
+            }
+        }
+        return songs;
+    }
+
     /** Duplicate detection (plan: by title + duration). */
     public boolean songExists(String title, int duration) throws SQLException {
         String sql = "SELECT 1 FROM songs WHERE title = ? AND duration = ? LIMIT 1";

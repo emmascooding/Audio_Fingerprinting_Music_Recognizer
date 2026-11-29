@@ -48,12 +48,11 @@
             <version>1.20.4</version>
             <scope>test</scope>
         </dependency>
-        <!--  Applies the real changelog in integration tests  -->
+        <!--  Applies the changelog: in integration tests AND when the app starts (creates the tables by itself)  -->
         <dependency>
             <groupId>org.liquibase</groupId>
             <artifactId>liquibase-core</artifactId>
             <version>4.29.2</version>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 
@@ -92,6 +91,8 @@
                         </goals>
                         <configuration>
                             <transformers>
+                                <!-- Merges META-INF/services files: Liquibase and the JDBC driver need them inside the shaded jar -->
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <!-- Replace with your exact package.MainClass -->
                                     <mainClass>ui.Launcher</mainClass>
