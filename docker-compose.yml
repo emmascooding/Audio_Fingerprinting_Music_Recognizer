@@ -1,17 +1,39 @@
+services:
+  db:
+    image: postgres:17
+    container_name: audio-fingerprint-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: audio_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Optional: auto-run your schema SQL on first startup
+      # - ./src/main/resources/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U fingerprint_user -d audio_fingerprint" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
-  version: '3.8'
-  services:
-    db:
-      image: postgres:16
-      container_name: audio_fingerprint_db
-      environment:
-        POSTGRES_USER: postgres
-        POSTGRES_PASSWORD: postgres
-        POSTGRES_DB: audio_db
-      ports:
-        - "5432:5432"
-      volumes:
-        - pgdata:/var/lib/postgresql/data
+  app:
+    build: .
+    image: audio-fingerprint:1.0
+    container_name: audio-fingerprint-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: audio_fingerprint
+      DB_USER: fingerprint_user
+      DB_PASSWORD: fingerprint_pass
+    # Optional: mount a local folder of .wav samples into the container
+    volumes:
+      - ./samples:/app/samples
 
-  volumes:
-    pgdata:
+volumes:
+  pgdata:

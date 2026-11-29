@@ -3,6 +3,7 @@ package ui;
 import audio.AudioData;
 import audio.UnsupportedAudioException;
 import audio.WavLoader;
+import dsp.Spectrogram;
 import javafx.application.Application;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
@@ -58,8 +59,7 @@ public class MainApp extends Application {
             task.setOnSucceeded(ev -> {
                 AudioData d = task.getValue();
                 waveform.setAudio(d);
-                // TODO when Part A is merged: replace this line with Spectrogram.compute(d)
-                spectrogram.setSpectrogram(FakeSpectrogram.chirp(400, 512));
+                spectrogram.setSpectrogram(Spectrogram.compute(d));
                 info.setText(String.format("%s | %d Hz | %.1f s | %d samples",
                         file.getName(), d.sampleRate(), d.durationSeconds(), d.samples().length));
             });
