@@ -64,6 +64,6 @@ public final class Matcher {
             int own = bars.getOrDefault(d, 0);
             if (own > bestOwn) { bestOwn = own; offset = d; }
         }
-        return new MatchResult(songId, bestScore, offset);
+        return new MatchResult(songId, offset, bestScore);
     }
 }
