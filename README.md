@@ -1,133 +1,114 @@
 # Audio Fingerprinting Music Recognizer
 
-This project consists of creating a JavaFX application that recognizes a song from a short audio clip, like Shazam.
+A desktop application, like a small Shazam: play a few seconds of a song (from a file or through the
+microphone) and it tells you which song it is.
 
-The program builds a library by analysing songs: it computes a spectrogram with a Fast Fourier Transform (FFT) written by the team, picks the strongest peaks, and turns pairs of peaks into compact hashes stored in a PostgreSQL database.
+![Recognize tab](docs/img/recognize.png)
 
-To identify a clip (a file or a recording from the microphone), it computes the clip's hashes, looks them up in the database, and finds the song whose matching hashes line up in time.
+It works in five steps, all written by the team:
 
-The interface shows the waveform, the spectrogram, the peak "constellation map", and the matching result.
+1. **FFT** (our own Cooley-Tukey implementation) turns the sound into a spectrogram.
+2. **Peaks**: the strongest points of the spectrogram form a "constellation".
+3. **Hashing**: pairs of peaks become compact 32-bit fingerprints.
+4. **Storage**: the fingerprints of every library song go into PostgreSQL (schema managed by Liquibase).
+5. **Matching**: the clip's fingerprints are looked up in the database; the song whose hits line up in time wins.
 
-It applies the FFT, signal processing basics, hashing, and database indexing for fast search.
+## What you need
 
-## Key Features
+| | Needed for |
+|---|---|
+| **Java 21** | running from source (`mvn javafx:run`), or running the `.jar` |
+| **Docker Desktop** | the PostgreSQL database (and the integration tests) |
+| **Maven 3.9+** | building from source (IntelliJ's bundled Maven works) |
+| WAV files, **44.1 kHz** | songs and clips. Convert anything else with `ffmpeg -i in.mp3 -ar 44100 -ac 1 out.wav` |
 
-- Load WAV files with `javax.sound.sampled`.
-- Record clips from the microphone.
-- Team-built FFT (Cooley–Tukey) and windowing.
-- Spectrogram drawn on Canvas with a colour scale.
-- Peak detection and constellation map.
-- Combinatorial hashing of peak pairs:
-  - Frequency 1
-  - Frequency 2
-  - Time difference
-- Matching by time-offset histogram.
-- Show the best candidate songs with a confidence score.
-- Library manager:
-  - Add individual songs.
-  - Add whole folders.
-  - Display a progress bar during indexing.
-- Robustness lab:
-  - Add noise to audio clips.
-  - Cut audio clips.
-  - Observe how recognition accuracy changes.
+## Quick start
 
-## Database — PostgreSQL
+**1. Start the database** (once per session, from the project folder):
 
-The application uses PostgreSQL to store songs and their audio fingerprints.
-
-### Database Tables
-
-- **Songs**
-  - Title
-  - Artist
-  - Duration
-
-- **Fingerprints**
-  - Hash
-  - Song ID
-  - Time offset
-
-### Database Requirements
-
-- Create an index on the `hash` column.
-- Perform batch inserts of thousands of fingerprints per song inside a transaction.
-- Use a matching query that retrieves all occurrences of the clip's hashes in one SQL statement.
-- Group matching results by song and time offset.
-- Manage the database schema using Liquibase changelogs.
-
-## Test-Driven Development (TDD)
-
-### 1. FFT Testing
-
-- Test the FFT first against known signals.
-- A pure sine wave must produce one peak at the correct frequency.
-- Compare FFT results with a naive Discrete Fourier Transform (DFT).
-
-### 2. Peak Detection and Hashing Testing
-
-- Test peak detection using synthetic spectrograms with known peaks.
-- Test hashing on synthetic data before running it on real audio.
-
-### 3. Matching Testing
-
-- Generate test clips from songs in the library.
-- Extract a 10-second clip from a library song.
-- Verify that the correct song is identified at the correct offset.
-
-### 4. Repository Testing
-
-- Use Testcontainers PostgreSQL for integration tests.
-- Test searching for a hash shared by several songs.
-
-### 5. Acceptance Testing
-
-- Index a folder containing 20 songs.
-- Recognize a clip loaded from an audio file.
-- Recognize a noisy clip recorded using the microphone.
-
-## CI/CD Pipeline — Jenkins + Liquibase
-
-### Pipeline Trigger
-
-The multibranch pipeline receives a GitHub webhook (or polls using `pollSCM`).
-
-Every push triggers the full pipeline.
-
-On the `main` branch:
-- Run the Deploy stage.
-- Execute Liquibase migrations.
-- Publish the new installer as the latest pre-release.
-
-### 1. Setup
-
-- Jenkins LTS runs on a team member's computer.
-- Jenkins is started using one `docker run` command.
-- Jenkins has access to Docker.
-
-### 2. Declarative Jenkinsfile
-
-The pipeline contains the following stages:
-
-1. **Build**
-2. **Unit Tests**
-3. **Integration Tests**
-   - Start a PostgreSQL container from the pipeline.
-4. **Quality**
-5. **Package**
-
-### 3. Database Stage
-
-- Run `Liquibase update` on the CI database during every build.
-- Run `Liquibase rollback` to verify rollback functionality.
-
-### 4. Recognition Check
-
-- Index a few royalty-free test tracks.
-- Verify that audio clips are recognized correctly.
-
-### 5. Release
-
-- Archive installers generated by Jenkins.
-- Attach installers to the GitHub Release for tagged versions.
+```bash
+docker compose up -d db
 ```
+
+The tables are created automatically the first time the app connects (Liquibase runs at startup).
+
+**2. Start the app**, with either:
+
+```bash
+mvn javafx:run                                        # from source
+```
+```bash
+mvn clean package -DskipTests                         # or: build once...
+java -jar target/audio-fingerprint-1.0-SNAPSHOT-shaded.jar   # ...then run the jar
+```
+
+If your database is not on `localhost:5432`, set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
+before starting the app (defaults: `localhost`, `5432`, `audio_db`, `postgres`, `postgres`).
+
+## How to use it
+
+### 1. Library tab: teach the app some songs
+![Library tab](docs/img/library.png)
+
+- **Add song...** indexes one WAV file. **Add folder...** indexes every WAV in a folder.
+- A progress bar and a message show what is happening. **Cancel** stops after the current song.
+- A song that is already in the library (same file name and duration) is skipped.
+- The table lists everything indexed so far.
+
+### 2. Recognize tab: identify a clip
+![Recognize tab](docs/img/recognize.png)
+
+- **Open WAV...** picks a clip. **Record 8 s** captures from the microphone (play the music near it).
+- You get the waveform, the spectrogram, the **constellation** (red dots, can be hidden), and the
+  best candidates. Each bar shows how strong a candidate is compared with the best one.
+- The result is green when the match is confident, yellow when it is not.
+
+### 3. Robustness Lab tab: how much damage can it take?
+![Robustness Lab tab](docs/img/robustness.png)
+
+- Choose the folder of songs you indexed. The lab cuts a clip from each song, adds noise, and checks that
+  the right song is still found.
+- Pick the sweep: **accuracy vs noise** (SNR from 40 dB, almost clean, down to 0 dB, noise as loud as the music)
+  or **accuracy vs clip length** (2 to 15 seconds).
+- The chart shows the percentage of songs recognised. The text box under it contains the exact numbers.
+
+## Running the tests
+
+```bash
+mvn test        # unit tests (no Docker needed)
+mvn verify      # also the integration tests: needs Docker running (Testcontainers starts PostgreSQL)
+```
+
+## CI/CD
+
+Every push runs the Jenkins pipeline: Build, Unit tests, Integration tests (PostgreSQL container),
+Quality (JaCoCo), Liquibase update and rollback check, Recognition check, Package (runnable jar archived).
+See `Jenkinsfile`. *(Section on running Jenkins itself: see the DevOps notes.)*
+
+## Project structure
+
+| Package | Content |
+|---|---|
+| `audio` | WAV loading, microphone recording |
+| `dsp` | FFT, windowing, spectrogram, robustness tools (noise, cut, gain) |
+| `fingerprint` | peak detection, combinatorial hashing, `Fingerprinter` |
+| `matching` | time-offset histogram matcher |
+| `db` | JDBC repository, Liquibase startup migration, library indexing |
+| `ui` | JavaFX interface (`ui.Launcher` is the entry point) |
+| `tuning` | experiments used to choose the algorithm parameters |
+
+## Troubleshooting
+
+| You see | What it means | What to do |
+|---|---|---|
+| "Cannot reach the database" | PostgreSQL is not running | `docker compose up -d db`, wait a few seconds, click **Refresh** or try again |
+| "The library is empty" | Nothing indexed yet | Library tab, then **Add folder...** |
+| "This file is 48000 Hz" | Only 44.1 kHz audio is supported | `ffmpeg -i in.wav -ar 44100 out.wav` |
+| "Unsupported or invalid WAV file" | Not a PCM WAV (for example an MP3 renamed to .wav) | Convert it with ffmpeg |
+| "No microphone found" / Record is greyed out | No input device, or the OS blocks access | Plug one in; allow microphone access for Java in the OS privacy settings |
+| "No confident match" | The clip is not in the library, or too noisy/short | Use a longer clip (8 s or more), or check the song was indexed |
+| Window does not open from the jar | Wrong Java version | `java -version` must say 21 |
+
+## Team
+
+*(names and roles)*

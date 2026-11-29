@@ -10,30 +10,11 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Optional: auto-run your schema SQL on first startup
-      # - ./src/main/resources/schema.sql:/docker-entrypoint-initdb.d/schema.sql
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U fingerprint_user -d audio_fingerprint" ]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d audio_db"]
       interval: 5s
       timeout: 5s
-      retries: 5
-
-  app:
-    build: .
-    image: audio-fingerprint:1.0
-    container_name: audio-fingerprint-app
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_NAME: audio_fingerprint
-      DB_USER: fingerprint_user
-      DB_PASSWORD: fingerprint_pass
-    # Optional: mount a local folder of .wav samples into the container
-    volumes:
-      - ./samples:/app/samples
+      retries: 10
 
 volumes:
   pgdata:
