@@ -89,8 +89,7 @@ pipeline {
         stage('Package') {
             steps {
                 sh 'mvn -B -q package -DskipTests'
-                archiveArtifacts artifacts: 'target/*-shaded.jar', fingerprint: true, onlyIfSuccessful: true
-            }
+                archiveArtifacts artifacts: 'target/*.jar', fingerprint: true, onlyIfSuccessful: true            }
         }
     }
 
