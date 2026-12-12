@@ -42,4 +42,23 @@ public class LibraryService {
             }
         };
     }
+    public Task<Void> addSongTask(File file) {
+        return new Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                updateMessage("Traitement de " + file.getName());
+
+                AudioData audio = WavLoader.loadWav(file);
+
+                Fingerprinter fingerprinter = new Fingerprinter();
+                List<Fingerprint> fps = fingerprinter.fingerprint(audio);
+
+                long songId = repository.saveSong(file.getName(), "Inconnu", (int) audio.durationSeconds());
+                repository.batchInsert(songId, fps);
+
+                updateProgress(1, 1);
+                return null;
+            }
+        };
+    }
 }
