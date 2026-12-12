@@ -17,6 +17,7 @@ pipeline {
         CI_DB_NAME      = 'audio_ci'
         CI_DB_USER      = 'ci'
         CI_DB_PASSWORD  = 'ci'
+        TESTCONTAINERS_HOST_OVERRIDE = 'host.docker.internal'
     }
 
     stages {
