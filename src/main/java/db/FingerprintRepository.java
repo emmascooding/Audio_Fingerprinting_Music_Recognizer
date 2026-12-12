@@ -1,4 +1,5 @@
 package db;
+
 import fingerprint.Fingerprint;
 import matching.MatchResult;
 import matching.StoredHit;
@@ -20,8 +21,9 @@ public class FingerprintRepository {
     public FingerprintRepository(Connection connection) {
         this(connection, DEFAULT_BATCH_SIZE);
     }
-    public FingerprintRepository(Connection connection, int batchSize){
-        if (batchSize <= 0){
+
+    public FingerprintRepository(Connection connection, int batchSize) {
+        if (batchSize <= 0) {
             throw new IllegalArgumentException("batchSize must be > 0, got " + batchSize);
         }
         this.connection = connection;
@@ -42,7 +44,9 @@ public class FingerprintRepository {
         throw new SQLException("Failed to insert song");
     }
 
-    /** Number of indexed songs (the UI uses it to detect an empty library). */
+    /**
+     * Number of indexed songs (the UI uses it to detect an empty library).
+     */
     public int countSongs() throws SQLException {
         try (Statement st = connection.createStatement();
              ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM songs")) {
@@ -51,7 +55,9 @@ public class FingerprintRepository {
         }
     }
 
-    /** All indexed songs, newest first (Library tab table, and id -> title lookup). */
+    /**
+     * All indexed songs, newest first (Library tab table, and id -> title lookup).
+     */
     public List<SongInfo> listSongs() throws SQLException {
         List<SongInfo> songs = new ArrayList<>();
         try (Statement st = connection.createStatement();
@@ -65,7 +71,9 @@ public class FingerprintRepository {
         return songs;
     }
 
-    /** Duplicate detection (plan: by title + duration). */
+    /**
+     * Duplicate detection (plan: by title + duration).
+     */
     public boolean songExists(String title, int duration) throws SQLException {
         String sql = "SELECT 1 FROM songs WHERE title = ? AND duration = ? LIMIT 1";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
@@ -77,7 +85,9 @@ public class FingerprintRepository {
         }
     }
 
-    /** Saves the song row and all its fingerprints in one transaction. */
+    /**
+     * Saves the song row and all its fingerprints in one transaction.
+     */
     public long saveSongWithFingerprints(String title, String artist, int duration, List<Fingerprint> fingerprints) throws SQLException {
         long[] id = new long[1];
         inTransaction(() -> {
@@ -87,7 +97,9 @@ public class FingerprintRepository {
         return id[0];
     }
 
-    /** Inserts all fingerprints of a song, chunked, in one transaction. */
+    /**
+     * Inserts all fingerprints of a song, chunked, in one transaction.
+     */
     public void batchInsert(long songId, List<Fingerprint> fingerprints) throws SQLException {
         inTransaction(() -> insertInBatches(songId, fingerprints));
     }
@@ -109,6 +121,7 @@ public class FingerprintRepository {
             if (pending > 0) stmt.executeBatch();
         }
     }
+
     /**
      * Runs the work in a transaction. If the caller already switched auto-commit off, the caller
      * owns the transaction and we just do the work.
@@ -152,13 +165,13 @@ public class FingerprintRepository {
         if (hashes.isEmpty()) return Collections.emptyList();
 
         String sql = """
-            SELECT song_id, (time_offset - ?) AS offset_diff, COUNT(*) AS score
-            FROM fingerprints
-            WHERE hash = ANY(?)
-            GROUP BY song_id, offset_diff
-            ORDER BY score DESC
-            LIMIT 10
-        """;
+                    SELECT song_id, (time_offset - ?) AS offset_diff, COUNT(*) AS score
+                    FROM fingerprints
+                    WHERE hash = ANY(?)
+                    GROUP BY song_id, offset_diff
+                    ORDER BY score DESC
+                    LIMIT 10
+                """;
 
         List<MatchResult> results = new ArrayList<>();
 

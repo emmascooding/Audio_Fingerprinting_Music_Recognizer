@@ -1,7 +1,7 @@
 package audio;
 
-public class UnsupportedAudioException extends Exception{
-        public UnsupportedAudioException(String message, Throwable cause) {
-            super(message, cause);
-        }
+public class UnsupportedAudioException extends Exception {
+    public UnsupportedAudioException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

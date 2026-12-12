@@ -1,4 +1,5 @@
 package ui;
+import dsp.Spectrogram;
 import fingerprint.Fingerprint;
 import fingerprint.Fingerprinter;
 import audio.AudioData;
@@ -62,7 +63,7 @@ public class MainApp extends Application {
             task.setOnSucceeded(ev -> {
                 AudioData d = task.getValue();
                 waveform.setAudio(d);
-                spectrogram.setSpectrogram(FakeSpectrogram.chirp(400, 512));
+                spectrogram.setSpectrogram(Spectrogram.compute(d));
                 info.setText(String.format("%s | %d Hz | %.1f s | %d samples",
                         file.getName(), d.sampleRate(), d.durationSeconds(), d.samples().length));
             });
@@ -140,7 +141,7 @@ public class MainApp extends Application {
                                     }
                                     micLevel.setText("Micro: Prêt");
                                     micLevel.setStyle("-fx-text-fill: gray;");
-                                    spectrogram.setSpectrogram(FakeSpectrogram.chirp(400, 512)); // À remplacer par le vrai spectrogramme
+                                    spectrogram.setSpectrogram(Spectrogram.compute(recordedAudio)); // À remplacer par le vrai spectrogramme
                                 });
                             }
                             return null;

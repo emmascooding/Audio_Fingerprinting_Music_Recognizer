@@ -3,8 +3,10 @@ package db;
 import audio.AudioData;
 import audio.WavLoader;
 import javafx.concurrent.Task;
+
 import java.io.File;
 import java.util.List;
+
 import fingerprint.Fingerprint;
 import fingerprint.Fingerprinter;
 
@@ -26,18 +28,14 @@ public class LibraryService {
                 for (int i = 0; i < files.length; i++) {
                     updateMessage("Traitement de " + files[i].getName());
 
-                    // 1. Charger le WAV
                     AudioData audio = WavLoader.loadWav(files[i]);
 
-                    // 2. Générer les empreintes (Membre A)
-                    Fingerprinter fingerprinter=new Fingerprinter();
+                    Fingerprinter fingerprinter = new Fingerprinter();
                     List<Fingerprint> fps = fingerprinter.fingerprint(audio);
 
-                    // 3. Sauvegarder en base
                     long songId = repository.saveSong(files[i].getName(), "Inconnu", (int) audio.durationSeconds());
                     repository.batchInsert(songId, fps);
 
-                    // 4. Progression
                     updateProgress(i + 1, files.length);
                 }
                 return null;

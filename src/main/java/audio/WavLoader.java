@@ -9,7 +9,8 @@ import java.io.IOException;
 
 public final class WavLoader {
 
-    private WavLoader() {}
+    private WavLoader() {
+    }
 
     public static AudioData loadWav(File file) throws UnsupportedAudioException, IOException {
         try (AudioInputStream original = AudioSystem.getAudioInputStream(file)) {
@@ -33,7 +34,9 @@ public final class WavLoader {
         }
     }
 
-    /** Raw bytes -> mono floats in [-1, 1]. */
+    /**
+     * Raw bytes -> mono floats in [-1, 1].
+     */
     static AudioData decode(byte[] bytes, int channels, int sampleRate) {
         int frameSize = 2 * channels;               // 2 bytes per sample
         int frames = bytes.length / frameSize;      // 1 frame = 1 sample per channel

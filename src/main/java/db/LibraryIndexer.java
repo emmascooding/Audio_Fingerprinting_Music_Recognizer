@@ -19,10 +19,13 @@ public class LibraryIndexer {
         void onProgress(int done, int total, String message);
     }
 
-    public enum Outcome { INDEXED, DUPLICATE }
+    public enum Outcome {INDEXED, DUPLICATE}
 
-    /** Summary of one indexFolder run. */
-    public record Report(int indexed, int duplicates, int failed, long elapsedMillis, List<String> errors) { }
+    /**
+     * Summary of one indexFolder run.
+     */
+    public record Report(int indexed, int duplicates, int failed, long elapsedMillis, List<String> errors) {
+    }
 
     private final FingerprintRepository repository;
     private final Fingerprinter fingerprinter;
@@ -36,7 +39,9 @@ public class LibraryIndexer {
         this.fingerprinter = fingerprinter;
     }
 
-    /** Indexes one file unless a song with the same title and duration already exists. */
+    /**
+     * Indexes one file unless a song with the same title and duration already exists.
+     */
     public Outcome indexFile(File wav) throws IOException, UnsupportedAudioException, SQLException {
         AudioData audio = WavLoader.loadWav(wav);
         String title = wav.getName();
@@ -68,7 +73,8 @@ public class LibraryIndexer {
             File file = files[i];
             if (listener != null) listener.onProgress(i, files.length, "Processing " + file.getName());
             try {
-                if (indexFile(file) == Outcome.INDEXED) indexed++; else duplicates++;
+                if (indexFile(file) == Outcome.INDEXED) indexed++;
+                else duplicates++;
             } catch (Exception e) {
                 failed++;
                 errors.add(file.getName() + ": " + e.getMessage());
