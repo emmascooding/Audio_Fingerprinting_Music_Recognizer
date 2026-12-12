@@ -108,7 +108,27 @@ See `Jenkinsfile`. *(Section on running Jenkins itself: see the DevOps notes.)*
 | "No microphone found" / Record is greyed out | No input device, or the OS blocks access | Plug one in; allow microphone access for Java in the OS privacy settings |
 | "No confident match" | The clip is not in the library, or too noisy/short | Use a longer clip (8 s or more), or check the song was indexed |
 | Window does not open from the jar | Wrong Java version | `java -version` must say 21 |
+## Running the infrastructure
 
+### Database
+*   **Start the DB:** `docker-compose up -d`
+*   **Port:** `5432`
+*   **Database Name:** `audio_ci`
+*   **User:** `ci` (Password: `ci`)
+*   **Migrations:** The Liquibase changelog is located at `src/main/resources/db/changelog.xml`.
+  *   Run migrations: `mvn liquibase:update`
+  *   Rollback: `mvn liquibase:rollback -Dliquibase.rollbackCount=1`
+
+### Jenkins
+*   **Start Jenkins:** `docker run -d -p 8080:8080 -p 50000:50000 --name jenkins -v jenkins_home:/var/jenkins_home -v //var/run/docker.sock.raw:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal jenkins/jenkins:lts-jdk21`
+*   **Unlock:** Run `docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword`
+*   **Required Tools:** Under *Manage Jenkins → Tools*, add a JDK named `jdk-21` and Maven named `maven-3.9`.
+*   **Git Fix:** Run `docker exec -u root jenkins git config --global --add safe.directory '*'` to prevent Git errors in the workspace.
+*   **Webhook:** Configure a GitHub webhook to trigger the Multibranch Pipeline automatically.
+
+### Tests
+*   `mvn test` runs unit tests (no Docker needed).
+*   `mvn verify` runs integration tests (`*IT`), which require Docker to be running for Testcontainers.
 ## Team
 
 *(names and roles)*
