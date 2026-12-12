@@ -67,9 +67,7 @@ class FingerprintRepositoryTest {
         if (connection != null) connection.close();
     }
 
-    // ==========================================
-    // TEST 1 : Insertion (B-02)
-    // ==========================================
+
     @Test
     void testSaveSongAndBatchInsert() throws SQLException {
         // 1. Insérer une chanson
@@ -92,9 +90,7 @@ class FingerprintRepositoryTest {
         }
     }
 
-    // ==========================================
-    // TEST 2 : Matching (B-04) - Le test du document
-    // ==========================================
+
     @Test
     void testFindMatches_SharedHash() throws SQLException {
         // 1. On crée 2 chansons

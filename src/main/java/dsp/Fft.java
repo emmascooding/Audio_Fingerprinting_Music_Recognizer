@@ -1,9 +1,12 @@
 package dsp;
 
 public final class Fft {
-    private Fft() {}
+    private Fft() {
+    }
 
-    public static boolean isPowerOfTwo(int n) { return n > 0 && (n & (n - 1)) == 0; }
+    public static boolean isPowerOfTwo(int n) {
+        return n > 0 && (n & (n - 1)) == 0;
+    }
 
     public static int nextPowerOfTwo(int n) {
         int p = 1;
@@ -44,8 +47,10 @@ public final class Fft {
                     int a = i + j, b = a + half;
                     double vr = re[b] * wr - im[b] * wi;
                     double vi = re[b] * wi + im[b] * wr;
-                    re[b] = re[a] - vr;  im[b] = im[a] - vi;
-                    re[a] += vr;         im[a] += vi;
+                    re[b] = re[a] - vr;
+                    im[b] = im[a] - vi;
+                    re[a] += vr;
+                    im[a] += vi;
                 }
             }
         }
@@ -58,8 +63,12 @@ public final class Fft {
             for (; (j & bit) != 0; bit >>= 1) j ^= bit;
             j ^= bit;
             if (i < j) {
-                double t = re[i]; re[i] = re[j]; re[j] = t;
-                t = im[i]; im[i] = im[j]; im[j] = t;
+                double t = re[i];
+                re[i] = re[j];
+                re[j] = t;
+                t = im[i];
+                im[i] = im[j];
+                im[j] = t;
             }
         }
     }
