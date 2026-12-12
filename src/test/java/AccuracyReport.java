@@ -1,9 +1,7 @@
 import audio.AudioData;
 import audio.WavLoader;
 import db.FingerprintRepository;
-import audio.AudioData;
-import audio.WavLoader;
-import db.FingerprintRepository;
+
 import dsp.RobustnessEngine;
 import fingerprint.Fingerprint;
 import fingerprint.Fingerprinter;
