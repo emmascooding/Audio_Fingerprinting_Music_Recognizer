@@ -18,6 +18,7 @@ pipeline {
         CI_DB_USER      = 'ci'
         CI_DB_PASSWORD  = 'ci'
         TESTCONTAINERS_HOST_OVERRIDE = 'host.docker.internal'
+        DOCKER_HOST = 'unix:///var/run/docker.sock'
     }
 
     stages {
