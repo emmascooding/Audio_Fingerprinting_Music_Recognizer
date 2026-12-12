@@ -122,10 +122,7 @@ public class FingerprintRepository {
         }
     }
 
-    /**
-     * Runs the work in a transaction. If the caller already switched auto-commit off, the caller
-     * owns the transaction and we just do the work.
-     */
+
     private void inTransaction(SqlWork work) throws SQLException {
         if (!connection.getAutoCommit()) {
             work.run();
