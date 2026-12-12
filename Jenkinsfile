@@ -89,9 +89,38 @@ pipeline {
         stage('Package') {
             steps {
                 sh 'mvn -B -q package -DskipTests'
-                archiveArtifacts artifacts: 'target/*.jar', fingerprint: true, onlyIfSuccessful: true            }
+                archiveArtifacts artifacts: 'target/*.jar', fingerprint: true, onlyIfSuccessful: true
+
+            }
+        }
+        stage('Deploy') {
+            when {
+                anyOf {
+                    branch 'main'
+                    buildingTag()
+                }
+            }
+            steps {
+                withCredentials([string(credentialsId: 'github-token', variable: 'GH_TOKEN')]) {
+                    sh '''
+                        JAR=$(ls target/*.jar | grep -v original | head -n 1)
+                        if [ -n "$TAG_NAME" ]; then
+                            # Tagged version: a normal release with the installer attached
+                            gh release create "$TAG_NAME" "$JAR" --repo emmascooding/Audio_Fingerprinting_Music_Recognizer \
+                                --title "$TAG_NAME" --generate-notes
+                        else
+                            # main: replace the rolling "latest" pre-release
+                            gh release delete latest --repo emmascooding/Audio_Fingerprinting_Music_Recognizer --cleanup-tag --yes || true
+                            gh release create latest "$JAR" --repo emmascooding/Audio_Fingerprinting_Music_Recognizer --prerelease \
+                                --target "$GIT_COMMIT" --title "Latest build $BUILD_NUMBER" \
+                                --notes "Automatic build of main (commit $GIT_COMMIT)"
+                        fi
+                    '''
+                }
+            }
         }
     }
+
 
     post {
         always {
