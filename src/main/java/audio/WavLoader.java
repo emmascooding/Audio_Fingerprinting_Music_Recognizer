@@ -13,24 +13,44 @@ public final class WavLoader {
     }
 
     public static AudioData loadWav(File file) throws UnsupportedAudioException, IOException {
-        try (AudioInputStream original = AudioSystem.getAudioInputStream(file)) {
-            AudioFormat src = original.getFormat();
-            int channels = src.getChannels();
+        File fileToRead = file;
+        boolean isTempFile = false;
 
-            AudioFormat target = new AudioFormat(
-                    AudioFormat.Encoding.PCM_SIGNED,
-                    src.getSampleRate(), 16, channels,
-                    channels * 2,              // bytes per frame
-                    src.getSampleRate(),
-                    false);                    // false = little-endian
+        try {
+            // 1. Si le fichier est un MP3, on le convertit d'abord en WAV temporaire
+            if (file.getName().toLowerCase().endsWith(".mp3")) {
+                File tempWav = File.createTempFile("converted_", ".wav");
+                tempWav.deleteOnExit(); // Supprime le fichier quand la JVM s'arrête
+                AudioConverter.convertMp3ToWav(file, tempWav);
+                fileToRead = tempWav;
+                isTempFile = true;
+            }
 
-            try (AudioInputStream pcm = AudioSystem.getAudioInputStream(target, original)) {
-                byte[] bytes = pcm.readAllBytes();
-                return decode(bytes, channels, (int) src.getSampleRate());
+            // 2. Lecture du fichier (qui est maintenant soit le WAV original, soit le WAV converti)
+            try (AudioInputStream original = AudioSystem.getAudioInputStream(fileToRead)) {
+                AudioFormat src = original.getFormat();
+                int channels = src.getChannels();
+
+                AudioFormat target = new AudioFormat(
+                        AudioFormat.Encoding.PCM_SIGNED,
+                        src.getSampleRate(), 16, channels,
+                        channels * 2,              // bytes per frame
+                        src.getSampleRate(),
+                        false);                    // false = little-endian
+
+                try (AudioInputStream pcm = AudioSystem.getAudioInputStream(target, original)) {
+                    byte[] bytes = pcm.readAllBytes();
+                    return decode(bytes, channels, (int) src.getSampleRate());
+                }
             }
         } catch (UnsupportedAudioFileException | IllegalArgumentException e) {
             throw new UnsupportedAudioException(
-                    "Unsupported or invalid WAV file: " + file.getName(), e);
+                    "Unsupported or invalid audio file: " + file.getName(), e);
+        } finally {
+            // 3. Nettoyage : on supprime le fichier temporaire s'il a été créé
+            if (isTempFile && fileToRead.exists()) {
+                fileToRead.delete();
+            }
         }
     }
 

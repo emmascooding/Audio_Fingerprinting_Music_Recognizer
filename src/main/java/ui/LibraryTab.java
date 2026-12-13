@@ -87,7 +87,7 @@ public class LibraryTab extends Tab {
     private void chooseSong() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Add a song");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("WAV audio", "*.wav"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Audio Files", "*.wav", "*.mp3"));
         File file = chooser.showOpenDialog(stage);
         if (file == null) return;
         Async.withContext(ctx -> runIndexing(ctx.library.addSongTask(file)));

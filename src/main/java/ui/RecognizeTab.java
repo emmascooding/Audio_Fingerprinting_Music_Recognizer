@@ -100,7 +100,7 @@ public class RecognizeTab extends Tab {
     private void chooseAndRecognize() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Choose a clip to identify");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("WAV audio", "*.wav"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Audio Files", "*.wav", "*.mp3"));
         File file = chooser.showOpenDialog(stage);
         if (file == null) return;                                   // user cancelled
 

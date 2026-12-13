@@ -5,7 +5,7 @@ import audio.UnsupportedAudioException;
 import audio.WavLoader;
 import fingerprint.Fingerprint;
 import fingerprint.Fingerprinter;
-
+import audio.AudioConverter;
 import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
@@ -63,7 +63,10 @@ public class LibraryIndexer {
      */
     public Report indexFolder(File folder, ProgressListener listener) {
         long start = System.nanoTime();
-        File[] files = folder.listFiles((dir, name) -> name.toLowerCase().endsWith(".wav"));
+        File[] files = folder.listFiles((dir, name) -> {
+            String lower = name.toLowerCase();
+            return lower.endsWith(".wav") || lower.endsWith(".mp3");
+        });
         if (files == null) files = new File[0];
         Arrays.sort(files);
 
