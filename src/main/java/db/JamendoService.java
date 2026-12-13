@@ -58,8 +58,7 @@ public class JamendoService {
     }
 
 
-    public List<String> searchTracks(String query, int limit) throws Exception {
-        // Request up to 'limit' tracks, ensuring they allow downloads
+    public List<JamendoTrack> searchTracks(String query, int limit) throws Exception {
         String apiUrl = "https://api.jamendo.com/v3.0/tracks/?client_id=" + clientId
                 + "&format=json&limit=" + limit + "&search=" + query + "&audiodlformat=mp32";
 
@@ -70,14 +69,18 @@ public class JamendoService {
         JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
         JsonArray results = json.getAsJsonArray("results");
 
-        List<String> trackIds = new ArrayList<>();
+        List<JamendoTrack> tracks = new ArrayList<>();
         for (int i = 0; i < results.size(); i++) {
             JsonObject track = results.get(i).getAsJsonObject();
-            //  if the artist allows downloads!
             if (track.get("audiodownload_allowed").getAsBoolean()) {
-                trackIds.add(track.get("id").getAsString());
+                tracks.add(new JamendoTrack(
+                        track.get("id").getAsString(),
+                        track.get("name").getAsString(),
+                        track.get("artist_name").getAsString()
+                ));
             }
         }
-        return trackIds;
+        return tracks;
     }
 }
+record JamendoTrack(String id, String title, String artist) {}

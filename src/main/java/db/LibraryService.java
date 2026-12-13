@@ -76,23 +76,27 @@ public class LibraryService {
                 updateMessage("Searching Jamendo for '" + query + "'...");
 
                 JamendoService jamendo = new JamendoService(apiKey);
-                List<String> trackIds = jamendo.searchTracks(query, limit);
+                List<JamendoTrack> tracks = jamendo.searchTracks(query, limit);
 
-                if (trackIds.isEmpty()) {
+                if (tracks.isEmpty()) {
                     throw new RuntimeException("No downloadable tracks found for '" + query + "'.");
                 }
 
-                int total = trackIds.size();
+                int total = tracks.size();
                 for (int i = 0; i < total; i++) {
-                    updateMessage("Processing track " + (i + 1) + " of " + total + "...");
+                    JamendoTrack track = tracks.get(i);
+                    updateMessage("Processing: " + track.title() + "...");
                     updateProgress(i, total);
 
                     File mp3File = null;
                     try {
-                        mp3File = jamendo.downloadTrack(trackIds.get(i));
-                        indexer.indexFile(mp3File);
+                        mp3File = jamendo.downloadTrack(track.id());
+
+                        // PASS THE REAL NAME AND ARTIST HERE
+                        indexer.indexFile(mp3File, track.title(), track.artist());
+
                     } catch (Exception e) {
-                        System.err.println("Failed to download track " + trackIds.get(i) + ": " + e.getMessage());
+                        System.err.println("Failed to download track " + track.id() + ": " + e.getMessage());
                     } finally {
                         if (mp3File != null) mp3File.delete();
                     }
