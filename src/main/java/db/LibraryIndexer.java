@@ -1,5 +1,5 @@
 package db;
-
+import audio.AudioResampler;
 import audio.AudioData;
 import audio.UnsupportedAudioException;
 import audio.WavLoader;
@@ -44,6 +44,8 @@ public class LibraryIndexer {
      */
     public Outcome indexFile(File wav) throws IOException, UnsupportedAudioException, SQLException {
         AudioData audio = WavLoader.loadWav(wav);
+        audio = AudioResampler.resampleTo44100(audio);
+
         String title = wav.getName();
         int duration = (int) audio.durationSeconds();
 

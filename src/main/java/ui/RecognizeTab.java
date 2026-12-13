@@ -14,7 +14,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
-
+import audio.AudioResampler;
 import java.io.File;
 import java.util.List;
 
@@ -107,6 +107,7 @@ public class RecognizeTab extends Tab {
         Task<Outcome> task = new Task<>() {
             @Override protected Outcome call() throws Exception {
                 AudioData clip = WavLoader.loadWav(file);
+                clip = AudioResampler.resampleTo44100(clip);
                 return new Outcome(clip, AppContext.get().recognition.recognize(clip));
             }
         };
