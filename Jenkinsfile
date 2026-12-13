@@ -20,6 +20,9 @@ pipeline {
         TESTCONTAINERS_HOST_OVERRIDE = 'host.docker.internal'
         DOCKER_HOST = 'unix:///var/run/docker.sock'
     }
+    triggers {
+        pollSCM('H/5 * * * *')
+    }
 
     stages {
         stage('Build') {
