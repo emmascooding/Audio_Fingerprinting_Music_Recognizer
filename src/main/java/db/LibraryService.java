@@ -1,10 +1,12 @@
 package db;
 
+import audio.AudioData;
+import audio.WavLoader;
+import db.JamendoService;
 import javafx.concurrent.Task;
 
 import java.io.File;
 import java.io.IOException;
-
 
 public class LibraryService {
 
@@ -36,6 +38,30 @@ public class LibraryService {
             protected Void call() throws Exception {
                 updateMessage("Processing " + file.getName());
                 indexer.indexFile(file);
+                updateProgress(1, 1);
+                return null;
+            }
+        };
+    }
+
+    // FOR JAMENDO
+    public Task<Void> addJamendoTrackTask(String trackId, String apiKey) {
+        return new Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                updateMessage("Downloading from Jamendo...");
+
+                JamendoService jamendo = new JamendoService(apiKey);
+                File mp3File = jamendo.downloadTrack(trackId);
+
+                updateMessage("Processing " + mp3File.getName());
+
+
+                indexer.indexFile(mp3File);
+
+                // Cleanup the downloaded file
+                mp3File.delete();
+
                 updateProgress(1, 1);
                 return null;
             }

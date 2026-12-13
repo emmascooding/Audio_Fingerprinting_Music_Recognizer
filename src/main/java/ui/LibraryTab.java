@@ -26,6 +26,7 @@ public class LibraryTab extends Tab {
     private final ProgressBar progress = new ProgressBar(0);
     private final Button addSong = new Button("Add song...");
     private final Button addFolder = new Button("Add folder...");
+    private final Button downloadJamendo = new Button("Download Jamendo..."); // NEW BUTTON
     private final Button refresh = new Button("Refresh");
     private final Button cancel = new Button("Cancel");
     private Task<Void> running;
@@ -43,7 +44,12 @@ public class LibraryTab extends Tab {
     private Pane build() {
         addSong.getStyleClass().add("primary-button");
         addSong.setOnAction(e -> chooseSong());
+
         addFolder.setOnAction(e -> chooseFolder());
+
+        // NEW: Wire up the Jamendo button
+        downloadJamendo.setOnAction(e -> downloadJamendoSong());
+
         refresh.setOnAction(e -> refreshList(false));
         cancel.setVisible(false);
         cancel.setManaged(false);
@@ -74,7 +80,8 @@ public class LibraryTab extends Tab {
         table.setPlaceholder(new Label("No songs yet. Use \"Add song...\" or \"Add folder...\" above."));
         VBox.setVgrow(table, Priority.ALWAYS);
 
-        HBox buttons = new HBox(10, addSong, addFolder, refresh, cancel);
+        // NEW: Added downloadJamendo to the HBox layout
+        HBox buttons = new HBox(10, addSong, addFolder, downloadJamendo, refresh, cancel);
         buttons.setAlignment(Pos.CENTER_LEFT);
         HBox progressRow = new HBox(10, progress, status);
         progressRow.setAlignment(Pos.CENTER_LEFT);
@@ -99,6 +106,23 @@ public class LibraryTab extends Tab {
         File folder = chooser.showDialog(stage);
         if (folder == null) return;
         Async.withContext(ctx -> runIndexing(ctx.library.addFolderTask(folder)));
+    }
+
+    // NEW: Method to handle the Jamendo download popup
+    private void downloadJamendoSong() {
+        TextInputDialog dialog = new TextInputDialog("2012345");
+        dialog.setTitle("Jamendo Download");
+        dialog.setHeaderText("Enter a Jamendo Track ID");
+        dialog.setContentText("Track ID:");
+
+        dialog.showAndWait().ifPresent(trackId -> {
+
+            String apiKey = "9e0b6442";
+
+            Async.withContext(ctx -> {
+                runIndexing(ctx.library.addJamendoTrackTask(trackId, apiKey));
+            });
+        });
     }
 
     /** Indexing can take minutes: progress bar, live message, Cancel button, other tabs locked meanwhile. */
@@ -131,6 +155,7 @@ public class LibraryTab extends Tab {
     private void setControlsRunning(boolean on) {
         addSong.setDisable(on);
         addFolder.setDisable(on);
+        downloadJamendo.setDisable(on); // NEW: Disable Jamendo button while running
         refresh.setDisable(on);
         cancel.setVisible(on);
         cancel.setManaged(on);
