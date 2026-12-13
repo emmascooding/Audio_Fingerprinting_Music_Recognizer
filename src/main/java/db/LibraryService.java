@@ -7,6 +7,7 @@ import javafx.concurrent.Task;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 
 public class LibraryService {
 
@@ -62,6 +63,40 @@ public class LibraryService {
                 // Cleanup the downloaded file
                 mp3File.delete();
 
+                updateProgress(1, 1);
+                return null;
+            }
+        };
+    }
+
+    public Task<Void> addMultipleJamendoTracksTask(String query, String apiKey, int limit) {
+        return new Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                updateMessage("Searching Jamendo for '" + query + "'...");
+
+                JamendoService jamendo = new JamendoService(apiKey);
+                List<String> trackIds = jamendo.searchTracks(query, limit);
+
+                if (trackIds.isEmpty()) {
+                    throw new RuntimeException("No downloadable tracks found for '" + query + "'.");
+                }
+
+                int total = trackIds.size();
+                for (int i = 0; i < total; i++) {
+                    updateMessage("Processing track " + (i + 1) + " of " + total + "...");
+                    updateProgress(i, total);
+
+                    File mp3File = null;
+                    try {
+                        mp3File = jamendo.downloadTrack(trackIds.get(i));
+                        indexer.indexFile(mp3File);
+                    } catch (Exception e) {
+                        System.err.println("Failed to download track " + trackIds.get(i) + ": " + e.getMessage());
+                    } finally {
+                        if (mp3File != null) mp3File.delete();
+                    }
+                }
                 updateProgress(1, 1);
                 return null;
             }

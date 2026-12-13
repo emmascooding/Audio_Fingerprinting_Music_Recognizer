@@ -1,5 +1,6 @@
 package ui;
 
+import db.DatabaseUnavailableException;
 import db.SongInfo;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -108,22 +109,7 @@ public class LibraryTab extends Tab {
         Async.withContext(ctx -> runIndexing(ctx.library.addFolderTask(folder)));
     }
 
-    // NEW: Method to handle the Jamendo download popup
-    private void downloadJamendoSong() {
-        TextInputDialog dialog = new TextInputDialog("2012345");
-        dialog.setTitle("Jamendo Download");
-        dialog.setHeaderText("Enter a Jamendo Track ID");
-        dialog.setContentText("Track ID:");
 
-        dialog.showAndWait().ifPresent(trackId -> {
-
-            String apiKey = "9e0b6442";
-
-            Async.withContext(ctx -> {
-                runIndexing(ctx.library.addJamendoTrackTask(trackId, apiKey));
-            });
-        });
-    }
 
     /** Indexing can take minutes: progress bar, live message, Cancel button, other tabs locked meanwhile. */
     private void runIndexing(Task<Void> task) {
@@ -183,5 +169,46 @@ public class LibraryTab extends Tab {
             if (!quiet) ErrorDialogs.show(task.getException());
         });
         AppContext.run(task);
+    }
+    //  Method to handle the Jamendo download popup
+
+    private void downloadJamendoSong() {
+        TextInputDialog dialog = new TextInputDialog("piano"); // Default search term
+        dialog.setTitle("Jamendo Bulk Download");
+        dialog.setHeaderText("Download 10 songs from Jamendo");
+        dialog.setContentText("Search term (e.g., rock, jazz, acoustic):");
+
+        dialog.showAndWait().ifPresent(query -> {
+            String apiKey = "9e0b6442";
+
+            try {
+                // Try to get the context
+                Task<Void> task = AppContext.get().library.addMultipleJamendoTracksTask(query, apiKey, 10);
+
+                downloadJamendo.setText("Downloading...");
+
+                task.setOnFailed(e -> {
+                    Throwable ex = task.getException();
+                    Alert alert = new Alert(Alert.AlertType.ERROR);
+                    alert.setTitle("Download Error");
+                    alert.setHeaderText("Could not download tracks");
+                    alert.setContentText(ex != null ? ex.getMessage() : "Unknown error");
+                    alert.showAndWait();
+                    downloadJamendo.setText("Download Jamendo...");
+                });
+
+                task.setOnSucceeded(e -> downloadJamendo.setText("Download Jamendo..."));
+
+                runIndexing(task);
+
+            } catch (DatabaseUnavailableException ex) {
+                // If the database is down, show the error popup
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.setTitle("Database Error");
+                alert.setHeaderText("Cannot reach the database");
+                alert.setContentText(ex.getMessage());
+                alert.showAndWait();
+            }
+        });
     }
 }

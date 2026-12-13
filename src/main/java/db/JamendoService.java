@@ -13,6 +13,8 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
 
 public class JamendoService {
     private final String clientId;
@@ -53,5 +55,29 @@ public class JamendoService {
         client.send(downloadRequest, HttpResponse.BodyHandlers.ofFile(tempFile));
 
         return tempFile.toFile();
+    }
+
+
+    public List<String> searchTracks(String query, int limit) throws Exception {
+        // Request up to 'limit' tracks, ensuring they allow downloads
+        String apiUrl = "https://api.jamendo.com/v3.0/tracks/?client_id=" + clientId
+                + "&format=json&limit=" + limit + "&search=" + query + "&audiodlformat=mp32";
+
+        HttpClient client = HttpClient.newHttpClient();
+        HttpRequest request = HttpRequest.newBuilder().uri(URI.create(apiUrl)).build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+        JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
+        JsonArray results = json.getAsJsonArray("results");
+
+        List<String> trackIds = new ArrayList<>();
+        for (int i = 0; i < results.size(); i++) {
+            JsonObject track = results.get(i).getAsJsonObject();
+            //  if the artist allows downloads!
+            if (track.get("audiodownload_allowed").getAsBoolean()) {
+                trackIds.add(track.get("id").getAsString());
+            }
+        }
+        return trackIds;
     }
 }
