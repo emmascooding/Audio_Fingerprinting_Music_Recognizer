@@ -1,6 +1,7 @@
 package ui;
 
 import audio.AudioData;
+import audio.AudioResampler;
 import audio.UnsupportedAudioException;
 import audio.WavLoader;
 import dsp.RobustnessEngine;
@@ -85,7 +86,7 @@ public class RobustnessLabTab extends Tab {
         lengthValue.textProperty().bind(length.valueProperty().asString("%.0f s"));
         snr.setTooltip(new Tooltip("Signal-to-noise ratio. Lower = noisier. 0 dB: noise as loud as the music."));
         length.setTooltip(new Tooltip("How many seconds of the song are used as the query clip."));
-        // The slider that the chosen sweep already varies is greyed out: it would be ignored anyway.
+
         snr.disableProperty().bind(sweep.valueProperty().isEqualTo(SWEEP_NOISE));
         length.disableProperty().bind(sweep.valueProperty().isEqualTo(SWEEP_LENGTH));
 
@@ -139,30 +140,57 @@ public class RobustnessLabTab extends Tab {
                     throw new UnsupportedAudioException("No WAV files in " + dir.getName(), null);
                 }
                 Arrays.sort(wavs);
+
+                // On charge le contexte AVANT la boucle pour éviter les erreurs silencieuses
                 AppContext ctx = AppContext.get();
 
                 updateMessage("Loading " + wavs.length + " songs...");
                 List<File> files = new ArrayList<>();
                 List<AudioData> songs = new ArrayList<>();
                 for (File f : wavs) {
-                    try { songs.add(WavLoader.loadWav(f)); files.add(f); }
-                    catch (UnsupportedAudioException skip) { /* an unreadable file is just left out */ }
+                    try {
+                        AudioData audio = WavLoader.loadWav(f);
+                        // On force le resampling pour être sûr d'être à 44100 Hz
+                        audio = AudioResampler.resampleTo44100(audio);
+                        songs.add(audio);
+                        files.add(f);
+                    } catch (Exception skip) {
+                        // On ignore silencieusement les fichiers qui ne peuvent pas être lus
+                        System.err.println("Skipping unreadable file: " + f.getName());
+                    }
+                }
+
+                if (songs.isEmpty()) {
+                    throw new UnsupportedAudioException("No readable WAV files in " + dir.getName(), null);
                 }
 
                 double[] steps = noiseSweep ? SNR_STEPS : LENGTH_STEPS;
                 List<Point> points = new ArrayList<>();
                 int done = 0, total = steps.length * songs.size();
+
                 for (double step : steps) {
                     double snrDb = noiseSweep ? step : fixedSnr;
                     double seconds = noiseSweep ? fixedLength : step;
                     int correct = 0;
+
                     for (int i = 0; i < songs.size(); i++) {
                         if (isCancelled()) return points;
-                        AudioData clip = damaged(songs.get(i), seconds, snrDb);
+
+                        // On s'assure que la durée ne dépasse pas la chanson
+                        double maxDuration = Math.min(seconds, songs.get(i).durationSeconds());
+                        AudioData clip = damaged(songs.get(i), maxDuration, snrDb);
+
                         try {
                             var found = ctx.recognition.identify(clip);
-                            if (!found.isEmpty() && found.get(0).title().equals(files.get(i).getName())) correct++;
-                        } catch (UnsupportedAudioException tooShortOrWrongRate) { /* counts as a miss */ }
+                            if (!found.isEmpty() && found.get(0).title().equals(files.get(i).getName())) {
+                                correct++;
+                            }
+                        } catch (Exception e) {
+                            // On attrape TOUTES les exceptions (pas seulement UnsupportedAudio)
+                            // Si ça échoue, on compte comme un échec (miss) et on continue
+                            System.err.println("Error recognizing " + files.get(i).getName() + ": " + e.getMessage());
+                        }
+
                         updateProgress(++done, total);
                         updateMessage(String.format("%s %.0f%s...", noiseSweep ? "SNR" : "Length", step,
                                 noiseSweep ? " dB" : " s"));
@@ -180,6 +208,7 @@ public class RobustnessLabTab extends Tab {
         cancel.setManaged(true);
         progress.progressProperty().bind(task.progressProperty());
         status.textProperty().bind(task.messageProperty());
+
         task.setOnSucceeded(e -> { finish(); show(task.getValue(), noiseSweep, fixedSnr, fixedLength); });
         task.setOnCancelled(e -> { finish(); status.setText("Cancelled."); });
         task.setOnFailed(e -> {
@@ -199,10 +228,11 @@ public class RobustnessLabTab extends Tab {
     /** A random-but-reproducible clip from the middle of the song, with noise at the given SNR. */
     private static AudioData damaged(AudioData song, double seconds, double snrDb) {
         AudioData clip = song;
+        // On coupe la chanson si elle est plus longue que la durée demandée
         if (song.durationSeconds() > seconds) {
             clip = RobustnessEngine.cut(song, (song.durationSeconds() - seconds) / 2, seconds);
         }
-        return RobustnessEngine.addNoise(clip, snrDb, new Random(42));   // fixed seed: same noise each run
+        return RobustnessEngine.addNoise(clip, snrDb, new Random(42));
     }
 
     private void finish() {
@@ -211,9 +241,14 @@ public class RobustnessLabTab extends Tab {
         progress.setProgress(0);
         cancel.setVisible(false);
         cancel.setManaged(false);
+
+        // 1. On délie
         run.disableProperty().unbind();
-        run.disableProperty().bind(Async.INDEXING);
+        // 2. On modifie la valeur
         run.setDisable(false);
+        // 3. On relie à nouveau pour la prochaine fois
+        run.disableProperty().bind(Async.INDEXING);
+
         running = null;
     }
 
