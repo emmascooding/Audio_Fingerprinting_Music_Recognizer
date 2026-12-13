@@ -42,21 +42,28 @@ public class LibraryIndexer {
     /**
      * Indexes one file unless a song with the same title and duration already exists.
      */
-    public Outcome indexFile(File wav) throws IOException, UnsupportedAudioException, SQLException {
+    // Change this method signature:
+    public Outcome indexFile(File wav, String customTitle, String customArtist) throws IOException, UnsupportedAudioException, SQLException {
         AudioData audio = WavLoader.loadWav(wav);
         audio = AudioResampler.resampleTo44100(audio);
 
-        String title = wav.getName();
+        // Use the custom title if provided, otherwise use the file name
+        String title = (customTitle != null && !customTitle.isBlank()) ? customTitle : wav.getName();
+        String artist = (customArtist != null && !customArtist.isBlank()) ? customArtist : "Inconnu";
         int duration = (int) audio.durationSeconds();
 
         if (repository.songExists(title, duration)) {
             return Outcome.DUPLICATE;
         }
         List<Fingerprint> fingerprints = fingerprinter.fingerprint(audio);
-        repository.saveSongWithFingerprints(title, "Inconnu", duration, fingerprints);
+        repository.saveSongWithFingerprints(title, artist, duration, fingerprints);
         return Outcome.INDEXED;
     }
 
+    // Keep the old method for compatibility (so your existing folder adding still works)
+    public Outcome indexFile(File wav) throws IOException, UnsupportedAudioException, SQLException {
+        return indexFile(wav, null, null);
+    }
     /**
      * Indexes every .wav of the folder (sorted by name). A bad file is recorded in the report
      * and does not stop the others. Stops early if the calling thread is interrupted (Task.cancel).

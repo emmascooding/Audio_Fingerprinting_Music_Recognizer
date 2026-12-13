@@ -45,7 +45,7 @@ public class RecognizeTab extends Tab {
     }
 
     private Pane build() {
-        Button open = new Button("Open WAV...");
+        Button open = new Button("Open a song");
         open.getStyleClass().add("primary-button");
         open.setOnAction(e -> chooseAndRecognize());
 
